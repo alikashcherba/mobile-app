@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#F8F8F8</color>
+    <!-- Цвет зоны навигации (светлая тема) = фон приложения, чтобы не было чёрной полосы -->
+    <color name="navigation_bar_surface">#F8F8F8</color>
+</resources>

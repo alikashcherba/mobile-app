@@ -1,0 +1,22 @@
+A Dart VM Service on M2101K9AG is available at: http://127.0.0.1:54460/1vA520hNlvU=/
+The Flutter DevTools debugger and profiler on M2101K9AG is available at:
+http://127.0.0.1:54460/1vA520hNlvU=/devtools/?uri=ws://127.0.0.1:54460/1vA520hNlvU=/ws
+V/NativeCrypto(15785): SSL shutdown failed: ssl=0xb400007a69865888: I/O error during system call, Broken pipe
+
+"ar": 53 untranslated message(s).
+"bn": 53 untranslated message(s).
+"de": 53 untranslated message(s).
+"es": 53 untranslated message(s).
+"fr": 53 untranslated message(s).
+"hi": 53 untranslated message(s).
+"ja": 53 untranslated message(s).
+"pt": 53 untranslated message(s).
+To see a detailed report, use the untranslated-messages-file
+option in the l10n.yaml file:
+untranslated-messages-file: desiredFileName.txt
+<other option>: <other selection>
+
+
+This will generate a JSON format file containing all messages that
+need to be translated.
+Performing hot reload...                                              

@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "261051361665",
+    "project_id": "ghostime",
+    "storage_bucket": "ghostime.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:261051361665:android:f9fe140b470c4ae0a96080",
+        "android_client_info": {
+          "package_name": "com.vsevo.brianapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "261051361665-k5fnamveb4odqql851b45tskpd84qm5j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vsevo.brianapp",
+            "certificate_hash": "fd1c8095609271e4fb74a678863c4cbf400642d6"
+          }
+        },
+        {
+          "client_id": "261051361665-6kkb4vd38aqi72u6ri096fv6m2e0cnjp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDnfuHkMgmMcaR1DXJcW2THKMBzszPcKcE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "261051361665-6kkb4vd38aqi72u6ri096fv6m2e0cnjp.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "261051361665-iqljnsgqedh08h6kok0310hpeu10em9d.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.vsevo.brianapp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
