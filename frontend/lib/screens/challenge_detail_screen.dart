@@ -21,6 +21,7 @@ import 'package:brian_app/l10n/app_localizations.dart';
 import 'package:brian_app/utils/aura_currency.dart';
 import 'package:brian_app/services/haptic_service.dart';
 import 'package:brian_app/widgets/challenge_proof_submit_sheet.dart';
+import 'package:brian_app/widgets/challenge_heart_ripple.dart';
 
 /// Макс. ширина плашки ставки в блоке Details.
 const double kChallengeDetailBetCardMaxWidth = 100;
@@ -55,6 +56,8 @@ Future<T?> openChallengeDetailExpandPage<T>(
     height: 1.2,
     letterSpacing: -0.2,
   );
+  final heartRippleAreaKey = GlobalKey();
+  final heartRippleOverlay = ValueNotifier<Widget?>(null);
   return openExpandPage<T>(
     context,
     fillFromTopOfScreen: true,
@@ -67,11 +70,15 @@ Future<T?> openChallengeDetailExpandPage<T>(
     headerTrailing: ChallengeDetailLikeIcon(
       challenge: challenge,
       lightOnGradient: true,
+      rippleAreaKey: heartRippleAreaKey,
+      rippleOverlaySlot: heartRippleOverlay,
     ),
     headerBackgroundDecoration: BoxDecoration(
       gradient: challengeLinearGradientForChallenge(challenge),
     ),
     titleTextStyle: expandTitleStyle,
+    heartRippleAreaKey: heartRippleAreaKey,
+    stackOverlaySlot: heartRippleOverlay,
     headerBelowTitle: Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppTokens.spacing20),
       child: ChallengeDetailExpandHeaderCountdown(challenge: challenge),
@@ -120,6 +127,8 @@ Future<T?> _openArchivedChallengeDetailExpandPage<T>(
     height: 1.2,
     letterSpacing: -0.2,
   );
+  final heartRippleAreaKey = GlobalKey();
+  final heartRippleOverlay = ValueNotifier<Widget?>(null);
 
   return openExpandPage<T>(
     context,
@@ -133,9 +142,13 @@ Future<T?> _openArchivedChallengeDetailExpandPage<T>(
     headerTrailing: ChallengeDetailLikeIcon(
       challenge: challenge,
       lightOnGradient: true,
+      rippleAreaKey: heartRippleAreaKey,
+      rippleOverlaySlot: heartRippleOverlay,
     ),
     headerBackgroundDecoration: BoxDecoration(color: headerColor),
     titleTextStyle: expandTitleStyle,
+    heartRippleAreaKey: heartRippleAreaKey,
+    stackOverlaySlot: heartRippleOverlay,
     headerBelowTitle: ArchivedChallengeHeaderHero(
       challenge: challenge,
       succeeded: succeeded,
@@ -256,11 +269,15 @@ class ChallengeDetailLikeIcon extends StatefulWidget {
 
   /// Белая иконка и «стеклянный» круг на градиентной шапке попапа.
   final bool lightOnGradient;
+  final GlobalKey? rippleAreaKey;
+  final ValueNotifier<Widget?>? rippleOverlaySlot;
 
   const ChallengeDetailLikeIcon({
     super.key,
     required this.challenge,
     this.lightOnGradient = false,
+    this.rippleAreaKey,
+    this.rippleOverlaySlot,
   });
 
   @override
@@ -268,9 +285,70 @@ class ChallengeDetailLikeIcon extends StatefulWidget {
       _ChallengeDetailLikeIconState();
 }
 
-class _ChallengeDetailLikeIconState extends State<ChallengeDetailLikeIcon> {
+class _ChallengeDetailLikeIconState extends State<ChallengeDetailLikeIcon>
+    with SingleTickerProviderStateMixin {
   static const double _boxSize = 35;
   static const double _iconSize = 20;
+
+  late final AnimationController _rippleCtrl;
+  late final Animation<double> _rippleAnim;
+  Offset _rippleOrigin = const Offset(0.88, 0.15);
+
+  @override
+  void initState() {
+    super.initState();
+    _rippleCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    _rippleAnim = CurvedAnimation(
+      parent: _rippleCtrl,
+      curve: Curves.easeInOutSine,
+    );
+    _rippleCtrl.addStatusListener(_onRippleStatus);
+    _rippleAnim.addListener(_syncRippleOverlay);
+  }
+
+  @override
+  void dispose() {
+    _rippleAnim.removeListener(_syncRippleOverlay);
+    _rippleCtrl.removeStatusListener(_onRippleStatus);
+    _rippleCtrl.dispose();
+    widget.rippleOverlaySlot?.value = null;
+    super.dispose();
+  }
+
+  void _onRippleStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed &&
+        widget.rippleOverlaySlot != null) {
+      widget.rippleOverlaySlot!.value = null;
+    }
+  }
+
+  void _syncRippleOverlay() {
+    final slot = widget.rippleOverlaySlot;
+    final areaKey = widget.rippleAreaKey;
+    if (slot == null || areaKey == null || _rippleAnim.value <= 0) {
+      return;
+    }
+    slot.value = IgnorePointer(
+      child: ChallengeHeartRippleOverlayAlign(
+        areaKey: areaKey,
+        progress: _rippleAnim.value,
+        origin: _rippleOrigin,
+      ),
+    );
+  }
+
+  void _triggerRipple() {
+    final areaKey = widget.rippleAreaKey;
+    if (areaKey == null || widget.rippleOverlaySlot == null) return;
+    _rippleOrigin = challengeHeartRippleOrigin(
+      buttonContext: context,
+      areaKey: areaKey,
+    );
+    _rippleCtrl.forward(from: 0.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,6 +365,9 @@ class _ChallengeDetailLikeIconState extends State<ChallengeDetailLikeIcon> {
       color: Colors.transparent,
       child: ScaleOnTap(
         onTap: () {
+          if (!isFavorite) {
+            _triggerRipple();
+          }
           setState(() {
             widget.challenge['isFavorite'] = !isFavorite;
           });

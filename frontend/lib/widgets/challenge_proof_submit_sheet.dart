@@ -8,6 +8,8 @@ import 'package:brian_app/config/api_config.dart';
 import 'package:brian_app/l10n/app_localizations.dart';
 import 'package:brian_app/services/brain_ai_service.dart';
 import 'package:brian_app/services/challenge_service.dart';
+import 'package:brian_app/services/usage_limit_service.dart';
+import 'package:brian_app/utils/usage_limit_messages.dart';
 import 'package:brian_app/services/haptic_service.dart';
 import 'package:brian_app/theme/app_colors.dart';
 import 'package:brian_app/theme/app_tokens.dart';
@@ -186,6 +188,27 @@ class _ChallengeProofSubmitContentState extends State<ChallengeProofSubmitConten
     });
 
     ProofValidationResult validation;
+    final approvedBy = (widget.challenge['approvedBy'] as String?)?.trim() ?? '';
+    final usesBrainApproval = approvedBy == 'brain';
+
+    if (usesBrainApproval) {
+      try {
+        await UsageLimitService.instance.consume(UsageLimitKind.aiApproval);
+      } on UsageLimitExceeded catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _submitting = false;
+          _accepted = false;
+          _resultMessage = usageLimitExceededMessage(
+            AppLocalizations.of(context),
+            e.kind,
+            e.result,
+          );
+        });
+        return;
+      }
+    }
+
     if (!ApiConfig.hasDeepSeekKey) {
       validation = ProofValidationResult(
         accepted: false,

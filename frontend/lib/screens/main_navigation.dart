@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, lerpDouble;
 import 'package:brian_app/theme/app_colors.dart';
 import 'package:brian_app/theme/app_tokens.dart';
 import 'package:brian_app/screens/home_screen.dart';
@@ -26,8 +26,10 @@ import 'package:brian_app/data/challenge_categories.dart';
 import 'package:brian_app/data/users_data.dart';
 import 'package:brian_app/l10n/app_localizations.dart';
 import 'package:brian_app/services/challenge_service.dart';
+import 'package:brian_app/services/usage_limit_service.dart';
 import 'package:brian_app/services/user_profile_service.dart';
 import 'package:brian_app/utils/aura_currency.dart';
+import 'package:brian_app/utils/usage_limit_messages.dart';
 import 'package:brian_app/models/brain_script_ui.dart';
 import 'package:brian_app/widgets/brain_quick_reply_chips.dart';
 
@@ -185,8 +187,11 @@ class _MainNavigationState extends State<MainNavigation>
   /// Расстояние от верхнего края овала ввода до нижнего края меню вложений в чате.
   static const _chatAttachMenuGapAboveDock = 20.0;
 
-  /// Масштаб центральной кнопки навбара (1.0 = базовый размер).
+  /// Масштаб дока / кнопки-привидения (1.0 = базовый размер).
   static const _centerButtonScale = 1.15;
+
+  /// Доля ширины привидения, которой оно наезжает на glass-док справа.
+  static const _ghostNavOverlapFactor = 0.42;
 
   /// Индекс страницы PageView (0=Home, 1=Friends, 2=Rating) -> индекс навбара (0, 2, 3).
   int _pageToNavIndex(int pageIndex) {
@@ -440,14 +445,12 @@ class _MainNavigationState extends State<MainNavigation>
       _kBotQuickChipsGapAboveInput.h(context) +
       _kBotQuickChipsStripHeight.h(context);
 
-  /// Как в [ChatInputBar]: `_ovalHeight` + (строки−1)×18, минимум 56 — в логических px, без `.h()`.
+  /// Как в [ChatInputBar]: `_ovalHeight` + (строки−1)×18 — в логических px, без `.h()`.
   static double _botChatInputBarHeightPx(int lineCount) {
     const oval = 48.0;
     const step = 18.0;
-    const minBar = 56.0;
     final n = lineCount.clamp(1, 12);
-    final core = oval + (n - 1) * step;
-    return core < minBar ? minBar : core;
+    return oval + (n - 1) * step;
   }
 
   /// Запас под scaled padding в [ChatInputBar], чипы и дробный layout (иначе Column переполняет док).
@@ -556,6 +559,19 @@ class _MainNavigationState extends State<MainNavigation>
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
   Future<void> _handleChallengeCreated(Map<String, dynamic> challenge) async {
+    try {
+      await UsageLimitService.instance.consume(UsageLimitKind.challengeCreate);
+    } on UsageLimitExceeded catch (e) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(usageLimitExceededMessage(l10n, e.kind, e.result)),
+        ),
+      );
+      return;
+    }
+
     Map<String, dynamic> saved;
     try {
       saved = await ChallengeService.instance.createChallenge(challenge);
@@ -695,7 +711,7 @@ class _MainNavigationState extends State<MainNavigation>
                 double closedHeight;
                 if (_selectedIndex == 1) {
                   final bottomPad = systemBottomInset + 5.h(context);
-                  final extraLines = (_chatInputLines - 1).clamp(0, 1);
+                  final extraLines = (_chatInputLines - 1).clamp(0, 11);
                   final extraHeight =
                       18.0.h(context) * extraLines * _bottomDockT.value;
                   final double baseCenterSize =
@@ -917,7 +933,8 @@ class _MainNavigationState extends State<MainNavigation>
                                     child: IgnorePointer(
                                       child: Align(
                                         alignment: Alignment.lerp(
-                                          const Alignment(0.0, 0.97),
+                                          // У дока: справа поверх навбара (как на референсах).
+                                          const Alignment(0.78, 0.97),
                                           const Alignment(0.0, 0.08),
                                           progress,
                                         )!,
@@ -1033,7 +1050,7 @@ class _MainNavigationState extends State<MainNavigation>
                 dockHeight = baseCenterSize;
               }
 
-              /// --- Фазы с перекрытием для плавности: чат → кнопка → ввод вправо ---
+              /// --- Фазы с перекрытием: чат → привидение справа → ввод ---
               const centerButtonStart = 0.18;
               const centerButtonEnd = 0.82;
               final centerButtonT = ((t - centerButtonStart) /
@@ -1042,51 +1059,51 @@ class _MainNavigationState extends State<MainNavigation>
               final centerButtonCurve =
                   Curves.easeInOutCubic.transform(centerButtonT);
 
-              /// --- FIXED SIZES: в центре большая кнопка, на вкладке чата — уменьшается и уезжает влево ---
-              final double centerStartSize = baseCenterSize;
-              final double centerEndSize = 44.w(context);
-              final centerSize = lerpDouble(
-                      centerStartSize, centerEndSize, centerButtonCurve) ??
-                  centerStartSize;
+              /// Привидение справа поверх дока → при входе в чат уменьшается и уезжает влево.
+              final double ghostStartSize = baseCenterSize;
+              final double ghostEndSize = 44.w(context);
+              final ghostSize = lerpDouble(
+                      ghostStartSize, ghostEndSize, centerButtonCurve) ??
+                  ghostStartSize;
 
-              final centerStartLeft = (width - centerStartSize) / 2;
-              const centerEndLeft = 0.0;
-              final centerLeft = lerpDouble(
-                      centerStartLeft, centerEndLeft, centerButtonCurve) ??
-                  centerStartLeft;
+              final ghostStartLeft = width - ghostStartSize;
+              const ghostEndLeft = 0.0;
+              final ghostLeft = lerpDouble(
+                      ghostStartLeft, ghostEndLeft, centerButtonCurve) ??
+                  ghostStartLeft;
 
-              final center = (dockHeight - centerSize) / 2;
+              // Чуть выше центра дока — «сидит» сверху справа на навбаре.
+              final ghostTop = (dockHeight - ghostSize) / 2 - 10.h(context);
 
-              /// --- FIXED HIT AREA ---
               final hitSize = lerpDouble(
                       baseCenterSize, 40.w(context), centerButtonCurve) ??
                   baseCenterSize;
 
-              final c = context.colors;
+              // Запас справа у glass-дока, чтобы привидение наезжало на край.
+              final navRightInset =
+                  ghostStartSize * (1.0 - _ghostNavOverlapFactor);
+
               final homeEmpty = _homeEmptyForGhost;
               final friendsEmpty = _friendsEmptyForGhost;
 
-              final isEmptyTab = (_selectedIndex == 0 && homeEmpty) ||
-                  (_selectedIndex == 2 && friendsEmpty);
-              final Color buttonColor =
-                  isEmptyTab ? c.surfaceNavBarEmpty : c.surfaceNavBar;
-
-              // Маленькое привидение в круге: перекрёст с крупным при «вылете» (1 − progress).
+              // Маленькое привидение: перекрёст с крупным при «вылете» (1 − progress).
               final flyP = _ghostContentFlyController.value;
-              double centerGhostOpacity = 0.0;
+              double navGhostOpacity = 0.0;
               if (!_showChatAttachMenu) {
                 if (_selectedIndex == 3) {
-                  centerGhostOpacity = friendsEmpty
+                  navGhostOpacity = friendsEmpty
                       ? (flyP > 1e-3 ? (1.0 - flyP) : 1.0)
                       : 1.0;
                 } else if (_selectedIndex == 0) {
-                  centerGhostOpacity = homeEmpty
+                  navGhostOpacity = homeEmpty
                       ? (1.0 - flyP).clamp(0.0, 1.0)
                       : (flyP > 1e-3 ? (1.0 - flyP) : 1.0);
                 } else if (_selectedIndex == 2) {
-                  centerGhostOpacity = friendsEmpty
+                  navGhostOpacity = friendsEmpty
                       ? (1.0 - flyP).clamp(0.0, 1.0)
                       : (flyP > 1e-3 ? (1.0 - flyP) : 1.0);
+                } else if (_selectedIndex == 1) {
+                  navGhostOpacity = 1.0;
                 }
               }
 
@@ -1095,52 +1112,46 @@ class _MainNavigationState extends State<MainNavigation>
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    /// NAV BAR: плавное затухание, не дергается
+                    /// Glass dock: плавное затухание при переходе в чат
                     IgnorePointer(
                       ignoring: t > 0.25,
                       child: Opacity(
                         opacity: Curves.easeInCubic
                             .transform((1.0 - t).clamp(0.0, 1.0)),
-                        child: _buildTwoOvalsNavBar(context),
+                        child: Padding(
+                          padding: EdgeInsets.only(right: navRightInset),
+                          child: _buildGlassNavBar(context),
+                        ),
                       ),
                     ),
 
-                    /// --- CENTRAL BUTTON: видна только во время анимации перехода на чат; после завершения скрыта, чтобы не виднелся край под полем ввода ---
+                    /// Привидение — картинка справа поверх навбара (без круглой подложки)
                     Positioned(
-                      left: centerLeft - (hitSize - centerSize) / 2,
-                      top: center - (hitSize - centerSize) / 2,
+                      left: ghostLeft - (hitSize - ghostSize) / 2,
+                      top: ghostTop - (hitSize - ghostSize) / 2,
                       child: IgnorePointer(
                         ignoring: _selectedIndex == 1 && t >= 0.92,
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 280),
                           curve: Curves.easeOutCubic,
-                          opacity: _selectedIndex == 1 && t >= 0.88 ? 0.0 : 1.0,
+                          opacity: _selectedIndex == 1 && t >= 0.88
+                              ? 0.0
+                              : navGhostOpacity,
                           child: SizedBox(
                             width: hitSize,
                             height: hitSize,
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                _onItemTapped(1);
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 260),
-                                curve: Curves.easeInOutCubic,
-                                width: centerSize,
-                                height: centerSize,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: buttonColor,
-                                  boxShadow: c.cardShadowWithDepth,
+                              onTap: () => _onItemTapped(1),
+                              child: Center(
+                                child: SizedBox(
+                                  width: ghostSize,
+                                  height: ghostSize,
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: GhostButtonIcon(),
+                                  ),
                                 ),
-                                padding: EdgeInsets.all(
-                                    12.w(context) * _centerButtonScale),
-                                child: centerGhostOpacity > 1e-3
-                                    ? Opacity(
-                                        opacity: centerGhostOpacity,
-                                        child: const GhostButtonIcon(),
-                                      )
-                                    : const SizedBox.shrink(),
                               ),
                             ),
                           ),
@@ -1183,19 +1194,19 @@ class _MainNavigationState extends State<MainNavigation>
                                   child: Transform.scale(
                                     alignment: Alignment.centerLeft,
                                     scale: inputScale,
-                                    child: Align(
+                                    child: Stack(
+                                      clipBehavior: Clip.hardEdge,
+                                      fit: StackFit.expand,
                                       alignment: Alignment.bottomCenter,
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          if (_botQuickChipsVisible)
-                                            _buildBotQuickSuggestionChips(
-                                                context),
-                                          ChatInputBar(
+                                      children: [
+                                        Positioned(
+                                          left: 0,
+                                          right: 0,
+                                          bottom: 0,
+                                          child: ChatInputBar(
                                             controller: _chatInputController,
                                             focusNode: _chatInputFocusNode,
+                                            isBot: true,
                                             attachMenuGap: 8.0,
                                             attachMenu: _isChatAttachMenuVisible
                                                 ? AttachPeekMenu(
@@ -1272,8 +1283,18 @@ class _MainNavigationState extends State<MainNavigation>
                                             },
                                             hintText: _l10n.chatHintTypeMessage,
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                        if (_botQuickChipsVisible)
+                                          Positioned(
+                                            left: 0,
+                                            right: 0,
+                                            bottom: _botChatInputBarHeightPx(
+                                                _chatInputLines),
+                                            child:
+                                                _buildBotQuickSuggestionChips(
+                                                    context),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -1304,134 +1325,108 @@ class _MainNavigationState extends State<MainNavigation>
     );
   }
 
-  Widget _buildTwoOvalsNavBar(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.zero,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Left Oval
-          Expanded(
-            child: _buildNavOval(
-              context: context,
-              buttons: [
-                MapEntry(
-                  null,
-                  _buildNavButton(
-                    context: context,
-                    tabIndex: null,
-                    svgPath: AppIcons.plusLight,
-                    isActive: false,
-                    onTap: () {
-                      final hidePageHeader = ValueNotifier<bool>(false);
-                      openExpandPage(
-                        context,
-                        title: _l10n.navCreateChallenge,
-                        scrollable: false,
-                        hidePageHeader: hidePageHeader,
-                        headerTrailing: BrianAuraBalanceChip(
-                          onTap: (btnCtx) {
-                            HapticService.instance.selectionClick();
-                            openExpandPage(
-                              btnCtx,
-                              title: _l10n.walletTitle,
-                              scrollable: false,
-                              child: const WalletScreenPopupContent(),
-                            );
-                          },
-                        ),
-                        child: CreateChallengeScreen(
-                          showInternalHeader: false,
-                          expandPageHeaderHiddenNotifier: hidePageHeader,
-                          onChallengeCreated: _handleChallengeCreated,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                MapEntry(
-                  0,
-                  _buildNavButton(
-                    context: context,
-                    tabIndex: 0,
-                    svgPath: _homeNavIconPath(),
-                    isActive: _selectedIndex == 0,
-                    onTap: _onHomeTabTapped,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: 19.w(context)),
-          // Central Ghost Button (placeholder, по центру навбара)
-          SizedBox(
-            width: 57.6.w(context), // 48 * _centerButtonScale
-            height: 76.8.h(context), // 64 * _centerButtonScale
-          ),
-          SizedBox(width: 19.w(context)),
-          // Right Oval
-          Expanded(
-            child: _buildNavOval(
-              context: context,
-              buttons: [
-                MapEntry(
-                  2,
-                  _buildNavButton(
-                    context: context,
-                    tabIndex: 2,
-                    svgPath: _selectedIndex == 2
-                        ? AppIcons.twoUser
-                        : AppIcons.twoUserLight,
-                    isActive: _selectedIndex == 2,
-                    onTap: () => _onItemTapped(2),
-                  ),
-                ),
-                MapEntry(
-                  3,
-                  _buildNavButton(
-                    context: context,
-                    tabIndex: 3,
-                    svgPath: _selectedIndex == 3
-                        ? AppIcons.Raiting
-                        : AppIcons.RaitingLight,
-                    isActive: _selectedIndex == 3,
-                    onTap: () => _onItemTapped(3),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+  void _openCreateChallenge() {
+    final hidePageHeader = ValueNotifier<bool>(false);
+    openExpandPage(
+      context,
+      title: _l10n.navCreateChallenge,
+      scrollable: false,
+      hidePageHeader: hidePageHeader,
+      headerTrailing: BrianAuraBalanceChip(
+        onTap: (btnCtx) {
+          HapticService.instance.selectionClick();
+          openExpandPage(
+            btnCtx,
+            title: _l10n.walletTitle,
+            scrollable: false,
+            child: const WalletScreenPopupContent(),
+          );
+        },
+      ),
+      child: CreateChallengeScreen(
+        showInternalHeader: false,
+        expandPageHeaderHiddenNotifier: hidePageHeader,
+        onChallengeCreated: _handleChallengeCreated,
       ),
     );
   }
 
-  Widget _buildNavOval({
-    required BuildContext context,
-    required List<MapEntry<int?, Widget>> buttons,
-    bool showPillBackground = true,
-  }) {
+  /// Единый floating glass-док (как на референсах Self-Care / wellness).
+  Widget _buildGlassNavBar(BuildContext context) {
     final c = context.colors;
-    // Капсула навбара: радиус ≈ половина высоты (не borderRadius24 — иначе «прямоугольник»).
     final br = BorderRadius.circular(40.w(context));
+    final pillHeight = 64.h(context);
+
+    final buttons = <Widget>[
+      _buildNavButton(
+        context: context,
+        tabIndex: null,
+        svgPath: AppIcons.plusLight,
+        isActive: false,
+        onTap: _openCreateChallenge,
+      ),
+      _buildNavButton(
+        context: context,
+        tabIndex: 0,
+        svgPath: _homeNavIconPath(),
+        isActive: _selectedIndex == 0,
+        onTap: _onHomeTabTapped,
+      ),
+      _buildNavButton(
+        context: context,
+        tabIndex: 2,
+        svgPath:
+            _selectedIndex == 2 ? AppIcons.twoUser : AppIcons.twoUserLight,
+        isActive: _selectedIndex == 2,
+        onTap: () => _onItemTapped(2),
+      ),
+      _buildNavButton(
+        context: context,
+        tabIndex: 3,
+        svgPath:
+            _selectedIndex == 3 ? AppIcons.Raiting : AppIcons.RaitingLight,
+        isActive: _selectedIndex == 3,
+        onTap: () => _onItemTapped(3),
+      ),
+    ];
+
+    final glassFill = c.isDark
+        ? c.surface.withValues(alpha: 0.55)
+        : Colors.white.withValues(alpha: 0.72);
+    final glassBorder = c.isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.white.withValues(alpha: 0.85);
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: br,
-        boxShadow: showPillBackground ? c.cardShadowWithDepth : null,
+        boxShadow: [
+          BoxShadow(
+            color: c.innerShadow.withValues(alpha: c.isDark ? 0.35 : 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+          BoxShadow(
+            color: c.innerShadow.withValues(alpha: c.isDark ? 0.12 : 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: br,
-        child: Container(
-          height: 64.h(context),
-          decoration: BoxDecoration(
-            color: showPillBackground ? c.surfaceNavBar : Colors.transparent,
-            borderRadius: br,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children:
-                buttons.map((entry) => Expanded(child: entry.value)).toList(),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Container(
+            height: pillHeight,
+            decoration: BoxDecoration(
+              color: glassFill,
+              borderRadius: br,
+              border: Border.all(color: glassBorder, width: 1.2),
+            ),
+            child: Row(
+              children: buttons.map((b) => Expanded(child: b)).toList(),
+            ),
           ),
         ),
       ),
@@ -1451,6 +1446,9 @@ class _MainNavigationState extends State<MainNavigation>
     const jumpDuration = Duration(milliseconds: 520);
     const jumpCurve = Curves.easeOutCubic;
     final color = isActive ? c.textPrimary : c.iconInactive;
+    final highlight = c.isDark
+        ? const Color(0xFFFF5A6A).withValues(alpha: 0.28)
+        : const Color(0xFFFF5A6A).withValues(alpha: 0.16);
 
     return BouncyInkWell(
       onTap: onTap,
@@ -1472,32 +1470,54 @@ class _MainNavigationState extends State<MainNavigation>
               final scale = 1.0 + 0.12 * bounce;
               return Transform.scale(
                 scale: scale,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 400),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) {
-                    return ScaleTransition(
-                      scale: animation,
-                      child: FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: svgPath != null
-                      ? AppSvgIcon(
-                          path: svgPath,
-                          size: 30.w(context),
-                          color: color,
-                          key: ValueKey(svgPath),
-                        )
-                      : Icon(
-                          icon!,
-                          key: ValueKey(icon),
-                          color: color,
-                          size: 26.w(context),
-                        ),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  width: 46.w(context),
+                  height: 46.w(context),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isActive ? highlight : Colors.transparent,
+                    boxShadow: isActive
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFFFF5A6A)
+                                  .withValues(alpha: 0.22),
+                              blurRadius: 14,
+                              spreadRadius: 0,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 400),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        return ScaleTransition(
+                          scale: animation,
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: svgPath != null
+                          ? AppSvgIcon(
+                              path: svgPath,
+                              size: 28.w(context),
+                              color: color,
+                              key: ValueKey(svgPath),
+                            )
+                          : Icon(
+                              icon!,
+                              key: ValueKey(icon),
+                              color: color,
+                              size: 24.w(context),
+                            ),
+                    ),
+                  ),
                 ),
               );
             },
@@ -1508,21 +1528,8 @@ class _MainNavigationState extends State<MainNavigation>
   }
 
   void _handleChatTextChanged() {
-    final text = _chatInputController.text;
-
-    if (text.isEmpty) {
-      if (_chatInputLines != 1) {
-        setState(() => _chatInputLines = 1);
-      }
-      return;
-    }
-
-    int lines = text.split('\n').length;
-    if (lines < 1) lines = 1;
-    if (lines > 5) lines = 5;
-
-    if (lines != _chatInputLines) {
-      setState(() => _chatInputLines = lines);
+    if (_chatInputController.text.isEmpty && _chatInputLines != 1) {
+      setState(() => _chatInputLines = 1);
     }
   }
 }

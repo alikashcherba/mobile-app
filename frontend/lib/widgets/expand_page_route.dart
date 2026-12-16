@@ -48,6 +48,9 @@ Future<T?> openExpandPage<T>(
   /// Слой поверх всей карточки (шапка + body), не клипнутый белым контейнером.
   final ValueNotifier<Widget?>? stackOverlaySlot,
 
+  /// Область градиентной шапки для волны лайка ([ChallengeDetailLikeIcon]).
+  final GlobalKey? heartRippleAreaKey,
+
   /// Когда [value] == true, стандартная шапка (заголовок + круглая закрыть) скрыта — дочерний экран сам рисует оверлей.
   final ValueNotifier<bool>? hidePageHeader,
 
@@ -107,6 +110,7 @@ Future<T?> openExpandPage<T>(
         bodyBackgroundColor: bodyBackgroundColor,
         bodyTopRadius: bodyTopRadius,
         stackOverlaySlot: stackOverlaySlot,
+        heartRippleAreaKey: heartRippleAreaKey,
         hidePageHeader: hidePageHeader,
         bodyContentPadding: bodyContentPadding,
         gradientToBodyTopGap: gradientToBodyTopGap,
@@ -418,6 +422,7 @@ class _ExpandablePage extends StatefulWidget {
   final Color? bodyBackgroundColor;
   final double bodyTopRadius;
   final ValueNotifier<Widget?>? stackOverlaySlot;
+  final GlobalKey? heartRippleAreaKey;
   final ValueNotifier<bool>? hidePageHeader;
   final EdgeInsetsGeometry bodyContentPadding;
   final double gradientToBodyTopGap;
@@ -444,6 +449,7 @@ class _ExpandablePage extends StatefulWidget {
     this.bodyBackgroundColor,
     this.bodyTopRadius = AppTokens.radius24,
     this.stackOverlaySlot,
+    this.heartRippleAreaKey,
     this.hidePageHeader,
     this.bodyContentPadding = const EdgeInsets.all(AppTokens.spacing20),
     this.gradientToBodyTopGap = AppTokens.spacing24 + AppTokens.spacing24,
@@ -635,6 +641,30 @@ class _ExpandablePageState extends State<_ExpandablePage>
     }
 
     return titleBar();
+  }
+
+  Widget _gradientHeaderContent(Widget header) {
+    return Column(
+      key: widget.heartRippleAreaKey,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        if (widget.headerBelowTitle != null) widget.headerBelowTitle!,
+      ],
+    );
+  }
+
+  Widget? _stackOverlayLayer() {
+    if (widget.stackOverlaySlot == null) return null;
+    return Positioned.fill(
+      child: ValueListenableBuilder<Widget?>(
+        valueListenable: widget.stackOverlaySlot!,
+        builder: (context, overlayChild, _) {
+          return overlayChild ?? const SizedBox.shrink();
+        },
+      ),
+    );
   }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
@@ -850,15 +880,7 @@ class _ExpandablePageState extends State<_ExpandablePage>
                                 bottom: hSlot +
                                     widget.gradientHeaderScrollBottomPadding,
                               ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  header,
-                                  if (widget.headerBelowTitle != null)
-                                    widget.headerBelowTitle!,
-                                ],
-                              ),
+                              child: _gradientHeaderContent(header),
                             ),
                           ),
                           Positioned(
@@ -868,16 +890,7 @@ class _ExpandablePageState extends State<_ExpandablePage>
                             height: whiteHeight,
                             child: paddedBody,
                           ),
-                          if (widget.stackOverlaySlot != null)
-                            Positioned.fill(
-                              child: ValueListenableBuilder<Widget?>(
-                                valueListenable: widget.stackOverlaySlot!,
-                                builder: (context, overlayChild, _) {
-                                  return overlayChild ??
-                                      const SizedBox.shrink();
-                                },
-                              ),
-                            ),
+                          if (_stackOverlayLayer() != null) _stackOverlayLayer()!,
                         ],
                       );
                     }
@@ -920,17 +933,7 @@ class _ExpandablePageState extends State<_ExpandablePage>
                                                     .gradientHeaderScrollBottomPadding
                                                 : 0,
                                           ),
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              header,
-                                              if (widget.headerBelowTitle !=
-                                                  null)
-                                                widget.headerBelowTitle!,
-                                            ],
-                                          ),
+                                          child: _gradientHeaderContent(header),
                                         ),
                                       )
                                     : ClipRect(
@@ -960,21 +963,7 @@ class _ExpandablePageState extends State<_ExpandablePage>
                                                         maxWidth: hdrConstraints
                                                             .maxWidth,
                                                       ),
-                                                      child: Column(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .stretch,
-                                                        children: [
-                                                          header,
-                                                          if (widget
-                                                                  .headerBelowTitle !=
-                                                              null)
-                                                            widget
-                                                                .headerBelowTitle!,
-                                                        ],
-                                                      ),
+                                                      child: _gradientHeaderContent(header),
                                                     ),
                                                   ),
                                                 ),
@@ -988,15 +977,7 @@ class _ExpandablePageState extends State<_ExpandablePage>
                             ],
                           ),
                         ),
-                        if (widget.stackOverlaySlot != null)
-                          Positioned.fill(
-                            child: ValueListenableBuilder<Widget?>(
-                              valueListenable: widget.stackOverlaySlot!,
-                              builder: (context, overlayChild, _) {
-                                return overlayChild ?? const SizedBox.shrink();
-                              },
-                            ),
-                          ),
+                        if (_stackOverlayLayer() != null) _stackOverlayLayer()!,
                       ],
                     );
                   },

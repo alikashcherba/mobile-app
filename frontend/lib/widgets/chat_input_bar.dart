@@ -185,13 +185,13 @@ class _ChatInputBarState extends State<ChatInputBar>
   double get _inputHeight =>
       _ovalHeight + (_displayLineCount.clamp(1, _maxLines) - 1) * 18.0;
 
+  double get _minBarHeight => widget.isBot ? _buttonSize : 56.0;
+
   /// Считает число визуальных строк с учётом переноса по словам.
   int _getWrappedLineCount(BuildContext context, double maxWidth,
       {double fontSize = 15, String? textOverride}) {
     final text = textOverride ?? widget.controller.text;
     if (text.isEmpty) return 1;
-    // Режим бота: одна строка в UI, высоту дока не раздуваем по «виртуальному» переносу.
-    if (widget.isBot) return 1;
     final style = TextStyle(
       fontFamily: 'Moscow Sans',
       fontSize: fontSize.sp(context),
@@ -209,6 +209,9 @@ class _ChatInputBarState extends State<ChatInputBar>
   /// Находит минимальный размер шрифта для вмещения текста в одну строку.
   /// Если текст уже вмещается в одну строку при базовом размере, возвращает базовый размер.
   double _getOptimalFontSize(BuildContext context, double maxWidth) {
+    // В чате с ботом — фиксированный размер, перенос по ширине до кнопки «Отправить».
+    if (widget.isBot) return 15.0;
+
     // Для расчета используем hint text, если поле пусто, иначе текст в поле
     final text = widget.controller.text.isEmpty
         ? widget.hintText
@@ -366,12 +369,13 @@ class _ChatInputBarState extends State<ChatInputBar>
       // Меню привязано к левой кнопке (призрак/вложения): тот же left, что и у левой кнопки в Row, не к овалу/полю ввода.
       final barHeight = _isRecording
           ? _savedBarHeight
-          : _inputHeight.clamp(56.0, double.infinity);
+          : _inputHeight.clamp(_minBarHeight, double.infinity);
       final leftButtonLeft = 0.w(
           context); // как у Padding(horizontal: gap) в Row с кнопками в _buildBar
       const menuAreaHeight = 240.0; // место под меню над баром
       // Доп. отступ между низом меню и верхом полосы кнопок; одинаковый для полного и компактного вида.
-      final attachBottom = _recordingButtonSize + (widget.attachMenuGap ?? 8.0);
+      final attachBottom = (widget.isBot ? _buttonSize : _recordingButtonSize) +
+          (widget.attachMenuGap ?? 8.0);
       return SizedBox(
         height: barHeight + menuAreaHeight,
         child: Stack(
@@ -414,22 +418,32 @@ class _ChatInputBarState extends State<ChatInputBar>
     final borderColor = c.borderMedium;
     final gap = 0.w(context);
     final inset = _buttonSize + gap;
-    final barHeight =
-        recording ? _savedBarHeight : _inputHeight.clamp(56.0, double.infinity);
+    final buttonRowHeight = recording
+        ? _recordingButtonSize
+        : (widget.isBot ? _buttonSize : _recordingButtonSize);
+    final coreBarHeight = _inputHeight.clamp(_minBarHeight, double.infinity);
+    final barHeight = recording
+        ? _savedBarHeight
+        : (coreBarHeight > buttonRowHeight ? coreBarHeight : buttonRowHeight);
     // Овал расширяется вверх при новых строках (до 12), потом внутренний скролл в TextField.
-    final ovalHeight = (barHeight - 10).clamp(_ovalHeight, double.infinity);
+    final ovalBottom = widget.isBot ? 0.0 : 10.0;
+    final ovalHeight = widget.isBot
+        ? barHeight
+        : (barHeight - 10).clamp(_ovalHeight, double.infinity);
     final ovalBorderRadius = BorderRadius.circular(_ovalCornerRadius);
     // Овал и кнопки привязаны к низу — не сдвигаются вверх
     final ovalLeft = recording ? inset * (1 - t) : inset;
     final ovalRight = recording ? inset * (1 - t) : inset;
     // При вводе текста овал расширяется вправо и останавливается у правой кнопки.
     const rightEdgeInsetExpanded = 10.0;
-    // Режим бота: кнопка «Отправить» всегда справа — не сжимаем овал до right:10 (иначе текст
-    // заезжает под иконку). Держим поле по ширине между кнопками с тем же зазором, что и слева.
+    const botCompactRightInset = 15.0;
+    // Режим бота: фон овала расширяется за кнопку «Отправить» (как в чате с друзьями),
+    // поле ввода — фиксированной ширины.
     final ovalRightInset = recording
         ? ovalRight
         : widget.isBot
-            ? inset + 10.w(context)
+            ? (inset + botCompactRightInset) * (1 - sendT) +
+                rightEdgeInsetExpanded * sendT
             : (ovalRight + 15) * (1 - sendT) + rightEdgeInsetExpanded * sendT;
     final gradientStart =
         c.isDark ? c.surface : c.primary.withValues(alpha: 0.75);
@@ -438,77 +452,117 @@ class _ChatInputBarState extends State<ChatInputBar>
         ? (-_recordingDragDelta / _cancelDragDistance).clamp(0.0, 1.0)
         : 0.0;
 
-    final stack = Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // ─── Нижний слой: один овал (на том же месте, прижат к низу) ───
-        Positioned(
-          left: recording ? ovalLeft : ovalLeft + 10.w(context),
-          right: recording ? ovalRight : ovalRightInset,
-          bottom: 10,
-          height: ovalHeight,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: ovalBorderRadius,
-              color: recording ? null : fieldColor,
-              gradient: recording
-                  ? LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.center,
-                      colors: [gradientStart, c.primary],
-                      stops: const [0.5, 1],
-                    )
-                  : null,
-            ),
-            clipBehavior: Clip.hardEdge,
-            child: recording
-                ? _buildOvalRecordingContent(context, c, rowT, cancelProgress)
-                : _buildOvalTextContent(c, fieldColor, borderColor),
-          ),
-        ),
+    Widget buildOvalLayer(double? botTextAreaWidth) {
+      final decoration = BoxDecoration(
+        borderRadius: ovalBorderRadius,
+        color: recording ? null : fieldColor,
+        gradient: recording
+            ? LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.center,
+                colors: [gradientStart, c.primary],
+                stops: const [0.5, 1],
+              )
+            : null,
+      );
 
-        // ─── Верхний слой: только две кнопки (на тех же местах, прижаты к низу) ───
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: recording
-              ? _recordingButtonSize
-              : (widget.isBot ? _buttonSize : _recordingButtonSize),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: gap),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                _buildLeftButton(
-                    context, c, borderColor, recording, t, cancelProgress),
-                SizedBox(width: gap),
-                Expanded(child: const SizedBox.shrink()),
-                SizedBox(width: gap),
-                _buildRightButton(context, c, borderColor, recording, t, sendT,
-                    cancelProgress),
-              ],
+      if (widget.isBot && !recording && botTextAreaWidth != null) {
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned.fill(child: Container(decoration: decoration)),
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: botTextAreaWidth,
+              child: _buildOvalTextContent(c, fieldColor, borderColor),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      }
+
+      return Container(
+        decoration: decoration,
+        clipBehavior: Clip.hardEdge,
+        child: recording
+            ? _buildOvalRecordingContent(context, c, rowT, cancelProgress)
+            : _buildOvalTextContent(c, fieldColor, borderColor),
+      );
+    }
+
+    return SizedBox(
+      height: barHeight,
+      child: LayoutBuilder(
+        builder: (context, barConstraints) {
+          final barWidth = barConstraints.maxWidth;
+          final ovalLeftPos = recording ? ovalLeft : ovalLeft + 10.w(context);
+          final botTextAreaWidth = widget.isBot && !recording
+              ? (barWidth - ovalLeftPos - inset - botCompactRightInset)
+                  .clamp(1.0, double.infinity)
+              : null;
+
+          final stack = Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // ─── Нижний слой: один овал (на том же месте, прижат к низу) ───
+              Positioned(
+                left: ovalLeftPos,
+                right: recording ? ovalRight : ovalRightInset,
+                bottom: ovalBottom,
+                height: ovalHeight,
+                child: buildOvalLayer(botTextAreaWidth),
+              ),
+
+              // ─── Верхний слой: только две кнопки (на тех же местах, прижаты к низу) ───
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: buttonRowHeight,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: gap),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _buildLeftButton(context, c, borderColor, recording, t,
+                          cancelProgress),
+                      SizedBox(width: gap),
+                      const Expanded(child: SizedBox.shrink()),
+                      SizedBox(width: gap),
+                      _buildRightButton(context, c, borderColor, recording, t,
+                          sendT, cancelProgress),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+
+          return stack;
+        },
+      ),
     );
-
-    return SizedBox(height: barHeight, child: stack);
   }
 
   Widget _buildOvalTextContent(
       AppColors c, Color fieldColor, Color borderColor) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final textMaxWidth = (constraints.maxWidth -
-                14.w(context) -
-                (12.w(context) + _buttonSize))
-            .clamp(1.0, double.infinity);
+        // В режиме бота овал уже не заходит под кнопки — ширина текста = ширина овала минус padding.
+        final leftPad = 14.w(context);
+        final rightPad = 8.w(context);
+        final textMaxWidth = widget.isBot
+            ? (constraints.maxWidth - leftPad - rightPad)
+                .clamp(1.0, double.infinity)
+            : (constraints.maxWidth - leftPad - (12.w(context) + _buttonSize))
+                .clamp(1.0, double.infinity);
 
-        // Сильно уменьшаем ширину при расчёте, чтобы подсчёт строк
-        // срабатывал не позже (а чуть раньше), чем реальный перенос в TextField.
-        final measureWidth = (textMaxWidth - 19).clamp(1.0, double.infinity);
+        // Чуть уже реальной ширины, чтобы перенос в TextField срабатывал не позже подсчёта строк.
+        final measureWidth = widget.isBot
+            ? (textMaxWidth - 4).clamp(1.0, double.infinity)
+            : (textMaxWidth - 19).clamp(1.0, double.infinity);
 
         final newCount =
             _getWrappedLineCount(context, measureWidth, fontSize: 15.0);
@@ -535,12 +589,11 @@ class _ChatInputBarState extends State<ChatInputBar>
           child: TextField(
             controller: widget.controller,
             focusNode: widget.focusNode,
-            maxLines: widget.isBot ? 1 : null,
+            maxLines: widget.isBot ? _maxLines : null,
             minLines: 1,
             scrollController: _inputScrollController,
             scrollPhysics: const ClampingScrollPhysics(),
-            keyboardType:
-                widget.isBot ? TextInputType.text : TextInputType.multiline,
+            keyboardType: TextInputType.multiline,
             textInputAction:
                 widget.isBot ? TextInputAction.send : TextInputAction.newline,
             onSubmitted: widget.isBot
@@ -549,10 +602,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                   }
                 : null,
             inputFormatters: widget.isBot
-                ? [
-                    LengthLimitingTextInputFormatter(20),
-                    FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
-                  ]
+                ? [FilteringTextInputFormatter.deny(RegExp(r'[\r\n]'))]
                 : null,
             style: TextStyle(
               fontFamily: 'Moscow Sans',
@@ -576,8 +626,8 @@ class _ChatInputBarState extends State<ChatInputBar>
               contentPadding: EdgeInsets.only(
                 left: 14.w(context),
                 right: 8.w(context),
-                top: 15.h(context),
-                bottom: 10.h(context),
+                top: widget.isBot ? 14.h(context) : 15.h(context),
+                bottom: widget.isBot ? 14.h(context) : 20.h(context),
               ),
             ),
           ),

@@ -19,7 +19,7 @@ import 'package:brian_app/data/challenge_categories.dart';
 import 'package:brian_app/data/home_demo_challenges.dart';
 import 'package:brian_app/services/challenge_service.dart';
 import 'package:brian_app/theme/app_tokens.dart';
-import 'package:brian_app/widgets/animated_category_gradient.dart';
+import 'package:brian_app/widgets/category_grid_tile.dart';
 import 'package:brian_app/widgets/paywall_style_arrow.dart';
 import 'package:brian_app/widgets/home_challenge_list_card.dart';
 import 'package:brian_app/services/haptic_service.dart';
@@ -673,10 +673,11 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             buildArrows: (progress, textWidth) {
               final screenW = MediaQuery.sizeOf(context).width;
               final sidePad = AppTokens.spacing20.w(context);
-              final centerSlot = 57.6.w(context);
-              final ovalGap = 19.w(context);
-              final leftOvalW = (screenW - ovalGap * 2 - centerSlot) / 2;
-              final plusCenterX = sidePad + leftOvalW * 0.26;
+              // Glass-док + привидение справа (~58% overlap reserve от 64×1.15).
+              final ghostReserve = 64.h(context) * 1.15 * 0.58;
+              final pillW = screenW - sidePad * 2 - ghostReserve;
+              // Create (+) — первая из 4 иконок в доке.
+              final plusCenterX = sidePad + pillW * 0.125;
               final sectionPadLeft = 4.w(context);
 
               return LayoutBuilder(
@@ -834,364 +835,95 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         .toList(growable: false);
   }
 
-  /// Размер иконки папки в полосе Archive (по двум строкам текста, ×1.5 к базовой высоте полосы).
-  double _archiveBarFolderIconSize(BuildContext context) {
-    const lineFactor = 1.2;
-    const heightBoost = 1.5;
-    final titleLine = 17.sp(context) * lineFactor;
-    final subLine = 12.sp(context) * lineFactor;
-    final gap = 3.h(context);
-    return ((titleLine + gap + subLine) * heightBoost).clamp(42.0, 66.0);
-  }
-
   Widget _buildCategoryGrid(BuildContext context) {
-    final c = context.colors;
     final padBottom = 20.h(context) + MediaQuery.paddingOf(context).bottom;
+    final hPad = AppTokens.spacing16;
+    final gap = 8.w(context);
+    final rowGap = 8.h(context);
 
     return SnapScrollWithHaptic(
       stepSize: 98,
       builder: (context, scrollController) {
-        // cross/main: чуть больше 1 → ячейка чуть ниже при той же ширине, ближе к квадрату (архив ниже, не в сетке).
-        const categoryTileAspectRatio = 1.06;
-        final cross = 8.w(context);
-        final main = 8.h(context);
-        final hPad = AppTokens.spacing16;
-        final tileInset = 2.w(context);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final contentW = constraints.maxWidth - hPad * 2;
+            final columnW = (contentW - gap) / 2;
+            final tileH = columnW * 0.95;
+            final archiveH = contentW * 0.27;
 
-        Widget categoryTile(int index) {
-          final def = kChallengeCategories[index];
-          final count = countChallengesInCategory(_challenges, def.id);
-          // Внешний радиус — у обводки; внутренний — у фона/градиента (совпадает с внутренним скруглением после Border.all).
-          const categoryBorderW = 1.0;
-          final outerR = AppTokens.radius20;
-          final innerR = (outerR - categoryBorderW).clamp(0.0, outerR);
-          final brOuter = BorderRadius.circular(outerR);
-          final brInner = BorderRadius.circular(innerR);
-          final isPriorityIllustration =
-              def.id == 'fitness' || def.id == 'study';
-          final borderColor = Color.lerp(
-                def.gradientColors.first,
-                def.gradientColors.last,
-                0.35,
-              ) ??
-              def.gradientColors.first;
-          final shadowColor = Color.lerp(
-                def.gradientColors.first,
-                def.gradientColors.last,
-                0.55,
-              ) ??
-              def.gradientColors.last;
-          return Padding(
-            padding: EdgeInsets.all(tileInset),
-            child: RepaintBoundary(
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: brOuter,
-                  boxShadow: [
-                    BoxShadow(
-                      color:
-                          shadowColor.withValues(alpha: c.isDark ? 0.28 : 0.16),
-                      blurRadius: 14,
-                      spreadRadius: -3,
-                      offset: const Offset(0, 6),
-                    ),
-                    ...c.cardShadowWithDepth,
-                  ],
-                ),
-                child: BouncyInkWell(
-                  borderRadius: brOuter,
+            Widget tile(int index) {
+              final def = kChallengeCategories[index];
+              final count = countChallengesInCategory(_challenges, def.id);
+              return SizedBox(
+                height: tileH,
+                child: CategoryGridTile(
+                  def: def,
+                  index: index,
+                  challengeCountLabel: _challengeCountLabel(context, count),
                   onTap: () {
                     _setCategoryFilter(def.id);
                     _setShowCategoryGrid(false);
                   },
-                  child: ClipRRect(
-                    borderRadius: brOuter,
-                    clipBehavior: Clip.antiAlias,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: brOuter,
-                        border: Border.all(
-                          color: borderColor,
-                          width: categoryBorderW,
-                        ),
-                      ),
-                      child: Stack(
-                        clipBehavior: Clip.hardEdge,
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: CategoryBlobGradientPainter(
-                                animation:
-                                    const AlwaysStoppedAnimation<double>(0),
-                                anchorColors: def.gradientColors,
-                                phaseIndex: index,
-                                borderRadius: innerR,
-                              ),
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: brInner,
-                                color: c.fillSubtle.withValues(
-                                  alpha: c.isDark ? 0.14 : 0.06,
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Лёгкий scrim только под заголовок; иллюстрация снизу справа не затемняется.
-                          Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: brInner,
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.38),
-                                    Colors.black.withValues(alpha: 0.06),
-                                    Colors.transparent,
-                                  ],
-                                  stops: const [0.0, 0.45, 1.0],
-                                ),
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              15.w(context),
-                              13.h(context),
-                              15.w(context),
-                              12.h(context),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  categoryDisplayTitle(
-                                    AppLocalizations.of(context),
-                                    def.id,
-                                    short: true,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Moscow Sans',
-                                    fontSize: 16.sp(context),
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    height: 1.12,
-                                    shadows: const [
-                                      Shadow(
-                                        color: Color(0x66000000),
-                                        blurRadius: 8,
-                                        offset: Offset(0, 1),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(height: 3.h(context)),
-                                Text(
-                                  _challengeCountLabel(context, count),
-                                  style: TextStyle(
-                                    fontFamily: 'Moscow Sans',
-                                    fontSize: 12.sp(context),
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.95),
-                                    shadows: const [
-                                      Shadow(
-                                        color: Color(0x55000000),
-                                        blurRadius: 6,
-                                        offset: Offset(0, 1),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Positioned(
-                            right: 8.w(context),
-                            bottom: 4.h(context),
-                            child: ColorFiltered(
-                              colorFilter: const ColorFilter.matrix(<double>[
-                                1.18,
-                                0,
-                                0,
-                                0,
-                                10,
-                                0,
-                                1.18,
-                                0,
-                                0,
-                                10,
-                                0,
-                                0,
-                                1.18,
-                                0,
-                                10,
-                                0,
-                                0,
-                                0,
-                                1,
-                                0,
-                              ]),
-                              child: Image.asset(
-                                def.illustrationAsset,
-                                height: (isPriorityIllustration ? 126 : 117)
-                                    .h(context),
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  Icons.layers_rounded,
-                                  size: (isPriorityIllustration ? 98 : 90)
-                                      .h(context),
-                                  color: Colors.white.withValues(alpha: 0.5),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                ),
+              );
+            }
+
+            Widget categoryColumn(int column) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var row = 0; row < 3; row++) ...[
+                    tile(row * 2 + column),
+                    if (row != 2) SizedBox(height: rowGap),
+                  ],
+                ],
+              );
+            }
+
+            return CustomScrollView(
+              controller: scrollController,
+              clipBehavior: Clip.none,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(hPad, 2.h(context), hPad, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: categoryColumn(0)),
+                        SizedBox(width: gap),
+                        Expanded(child: categoryColumn(1)),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    rowGap,
+                    hPad,
+                    padBottom,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: archiveH,
+                      child: ValueListenableBuilder<List<Map<String, dynamic>>>(
+                        valueListenable: _archiveListNotifier,
+                        builder: (context, archList, _) {
+                          final n = archList.length;
+                          return CategoryArchiveGridTile(
+                            challengeCountLabel:
+                                _challengeCountLabel(context, n),
+                            onTap: _openArchiveAsCategory,
+                          );
+                        },
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          );
-        }
-
-        return CustomScrollView(
-          controller: scrollController,
-          clipBehavior: Clip.none,
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: main,
-                  crossAxisSpacing: cross,
-                  childAspectRatio: categoryTileAspectRatio,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => categoryTile(index),
-                  childCount: kChallengeCategories.length,
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                hPad,
-                main + tileInset * 2,
-                hPad,
-                padBottom,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: ValueListenableBuilder<List<Map<String, dynamic>>>(
-                  valueListenable: _archiveListNotifier,
-                  builder: (context, archList, _) {
-                    final n = archList.length;
-                    final dark =
-                        Theme.of(context).brightness == Brightness.dark;
-                    final grayA = dark
-                        ? const Color(0xFF52525B)
-                        : const Color(0xFFE8E8EA);
-                    final grayB = dark
-                        ? const Color(0xFF3F3F46)
-                        : const Color(0xFF9CA3AF);
-                    final archiveBorderColor =
-                        Color.lerp(grayA, grayB, 0.35) ?? grayA;
-                    final archiveTextShadows = <Shadow>[
-                      Shadow(
-                        color:
-                            Colors.black.withValues(alpha: dark ? 0.48 : 0.3),
-                        offset: const Offset(0, 1),
-                        blurRadius: 6,
-                      ),
-                    ];
-                    final br = AppTokens.borderRadius24;
-                    return BouncyInkWell(
-                      borderRadius: br,
-                      onTap: _openArchiveAsCategory,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: br,
-                          boxShadow: c.cardShadowWithDepth,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: br,
-                          clipBehavior: Clip.antiAlias,
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 14.w(context),
-                              vertical: 15.h(context),
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: br,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [grayA, grayB],
-                              ),
-                              border: Border.all(
-                                color: archiveBorderColor,
-                                width: 1.6,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                AppSvgIcon(
-                                  path: AppIcons.folderLight,
-                                  size:
-                                      (_archiveBarFolderIconSize(context) * 1.5)
-                                          .clamp(36.0, 58.0),
-                                  color: Colors.white,
-                                ),
-                                SizedBox(width: 8.w(context)),
-                                Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      AppLocalizations.of(context).archiveTitle,
-                                      style: TextStyle(
-                                        fontFamily: 'Moscow Sans',
-                                        fontSize: 17.sp(context),
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.2,
-                                        color: Colors.white,
-                                        shadows: archiveTextShadows,
-                                      ),
-                                    ),
-                                    SizedBox(height: 4.5.h(context)),
-                                    Text(
-                                      _challengeCountLabel(context, n),
-                                      style: TextStyle(
-                                        fontFamily: 'Moscow Sans',
-                                        fontSize: 12.sp(context),
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.2,
-                                        color: Colors.white,
-                                        shadows: archiveTextShadows,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
@@ -1305,7 +1037,6 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       },
     );
   }
-
 
   /// Flyout from main block (same format as chat attach menu). Right edge aligns with sort button (padding 20).
   Widget _buildSortMenuFlyout(BuildContext context, {VoidCallback? onClose}) {
@@ -1454,7 +1185,6 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 }
-
 
 /// Свайп вправо по списку — сетка категорий (свайп влево остаётся для [PageView]: Друзья, Рейтинг).
 class _SwipeRightToCategoryGridDetector extends StatefulWidget {

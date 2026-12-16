@@ -19,6 +19,8 @@ import 'package:brian_app/utils/responsive.dart';
 import 'package:brian_app/l10n/app_localizations.dart';
 import 'package:brian_app/config/api_config.dart';
 import 'package:brian_app/services/brain_ai_service.dart';
+import 'package:brian_app/services/usage_limit_service.dart';
+import 'package:brian_app/utils/usage_limit_messages.dart';
 import 'package:brian_app/models/brain_script_ui.dart';
 import 'package:brian_app/services/brain_chat_script_service.dart';
 import 'package:brian_app/services/brain_chat_session_store.dart';
@@ -430,6 +432,18 @@ class ChatScreenState extends State<ChatScreen> {
       return;
     }
 
+    final chatLimit = await UsageLimitService.instance.check(
+      UsageLimitKind.chatMessage,
+    );
+    if (!chatLimit.allowed) {
+      _addAssistantMessage(
+        usageLimitExceededMessage(l10n, UsageLimitKind.chatMessage, chatLimit),
+        scriptBold: true,
+      );
+      _scrollToBottom();
+      return;
+    }
+
     _setTypingVisible(true);
     try {
       final reply = await BrainAiService.instance.chatAsGhost(
@@ -439,6 +453,7 @@ class ChatScreenState extends State<ChatScreen> {
         history: _aiHistory,
         languageCode: lang,
       );
+      await UsageLimitService.instance.consume(UsageLimitKind.chatMessage);
       _aiHistory.add(<String, String>{'role': 'assistant', 'content': reply});
       _setTypingVisible(false);
       _addAssistantMessage(reply, animateTyping: true);

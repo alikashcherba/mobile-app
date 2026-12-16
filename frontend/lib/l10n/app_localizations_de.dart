@@ -812,4 +812,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get demoNotifMessageMsg =>
       'Hey, bereit für die nächste Herausforderung?';
+
+  @override
+  String usageLimitChatExceeded(int used, int limit) {
+    return 'Daily AI chat limit reached ($used/$limit). Get GhostPro for unlimited messages.';
+  }
+
+  @override
+  String usageLimitChallengeExceeded(int used, int limit) {
+    return 'Daily challenge limit reached ($used/$limit). Get GhostPro for unlimited challenges.';
+  }
+
+  @override
+  String usageLimitAiApprovalExceeded(int used, int limit) {
+    return 'Daily BrAIn approval limit reached ($used/$limit). Get GhostPro or use friend approval.';
+  }
 }

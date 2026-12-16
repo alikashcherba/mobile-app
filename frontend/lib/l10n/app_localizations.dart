@@ -1625,6 +1625,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hey, ready for the next challenge?'**
   String get demoNotifMessageMsg;
+
+  /// No description provided for @usageLimitChatExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily AI chat limit reached ({used}/{limit}). Get GhostPro for unlimited messages.'**
+  String usageLimitChatExceeded(int used, int limit);
+
+  /// No description provided for @usageLimitChallengeExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily challenge limit reached ({used}/{limit}). Get GhostPro for unlimited challenges.'**
+  String usageLimitChallengeExceeded(int used, int limit);
+
+  /// No description provided for @usageLimitAiApprovalExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily BrAIn approval limit reached ({used}/{limit}). Get GhostPro or use friend approval.'**
+  String usageLimitAiApprovalExceeded(int used, int limit);
 }
 
 class _AppLocalizationsDelegate

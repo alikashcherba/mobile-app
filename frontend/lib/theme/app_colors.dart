@@ -114,11 +114,11 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Строки списков / пузыри поверх градиента (чуть плотнее, чем было 90%).
   Color get surfaceNav90 => surface.withValues(alpha: 1);
 
-  /// Нижний навбар (овалы): почти непрозрачная заливка поверх [background].
+  /// Нижний glass-док: плотная заливка поверх [background] (fallback без blur).
   Color get surfaceNavBar =>
       Color.alphaBlend(surface.withValues(alpha: 1), background);
 
-  /// Центральная кнопка навбара в «пустом» состоянии — та же плотность, что [surfaceNavBar].
+  /// Навбар в «пустом» состоянии — та же плотность, что [surfaceNavBar].
   Color get surfaceNavBarEmpty =>
       Color.alphaBlend(surfaceEmpty.withValues(alpha: 1), background);
 

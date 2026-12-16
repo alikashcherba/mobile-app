@@ -802,4 +802,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get demoNotifMessageMsg => 'Привет, готов к следующему челленджу?';
+
+  @override
+  String usageLimitChatExceeded(int used, int limit) {
+    return 'Дневной лимит ИИ-чата исчерпан ($used/$limit). Оформи GhostPro для безлимитных сообщений.';
+  }
+
+  @override
+  String usageLimitChallengeExceeded(int used, int limit) {
+    return 'Дневной лимит челленджей исчерпан ($used/$limit). Оформи GhostPro для безлимитных челленджей.';
+  }
+
+  @override
+  String usageLimitAiApprovalExceeded(int used, int limit) {
+    return 'Дневной лимит проверок BrAIn исчерпан ($used/$limit). Оформи GhostPro или выбери проверку друзьями.';
+  }
 }

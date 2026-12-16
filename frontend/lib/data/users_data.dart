@@ -435,6 +435,13 @@ class UsersData {
     return 0;
   }
 
+  /// GhostPro — без дневных лимитов на чат, челленджи и BrAIn-аппрув.
+  static bool get isGhostPro {
+    if (!isLiveSession) return true;
+    final tier = currentUser['planTier']?.toString().trim().toLowerCase();
+    return tier == 'pro';
+  }
+
   static int get currentSouls {
     final s = currentUser['score'];
     if (s is int) return s;

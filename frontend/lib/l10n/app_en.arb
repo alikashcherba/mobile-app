@@ -321,5 +321,26 @@
   "demoNotifChallengedMsg": "\"Who sleeps less before exams\" — 30 aura at stake",
   "demoNotifFailed": "You lost \"Wake up at 6am\" — 15 aura deducted",
   "demoNotifMessageNick": "GhostHunter",
-  "demoNotifMessageMsg": "Hey, ready for the next challenge?"
+  "demoNotifMessageMsg": "Hey, ready for the next challenge?",
+  "usageLimitChatExceeded": "Daily AI chat limit reached ({used}/{limit}). Get GhostPro for unlimited messages.",
+  "@usageLimitChatExceeded": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "limit": {"type": "int"}
+    }
+  },
+  "usageLimitChallengeExceeded": "Daily challenge limit reached ({used}/{limit}). Get GhostPro for unlimited challenges.",
+  "@usageLimitChallengeExceeded": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "limit": {"type": "int"}
+    }
+  },
+  "usageLimitAiApprovalExceeded": "Daily BrAIn approval limit reached ({used}/{limit}). Get GhostPro or use friend approval.",
+  "@usageLimitAiApprovalExceeded": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "limit": {"type": "int"}
+    }
+  }
 }

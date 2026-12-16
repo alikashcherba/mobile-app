@@ -21,41 +21,44 @@ const List<ChallengeCategoryDef> kChallengeCategories = [
   ChallengeCategoryDef(
     id: 'fitness',
     title: 'Sport & body',
-    gradientColors: [Color(0xFF0F766E), Color(0xFF14B8A6)],
+    gradientColors: [Color(0xFF0D9488), Color(0xFF2DD4BF)],
     illustrationAsset: 'assets/images/categories/cat_fitness.png',
   ),
   ChallengeCategoryDef(
     id: 'study',
     title: 'Study & mind',
-    gradientColors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+    gradientColors: [Color(0xFF5B21B6), Color(0xFF7C3AED)],
     illustrationAsset: 'assets/images/categories/cat_study.png',
   ),
   ChallengeCategoryDef(
     id: 'habits',
     title: 'Habits & routine',
-    gradientColors: [Color(0xFFD97706), Color(0xFFF59E0B)],
+    gradientColors: [Color(0xFFEA580C), Color(0xFFF97316)],
     illustrationAsset: 'assets/images/categories/cat_habits.png',
   ),
   ChallengeCategoryDef(
     id: 'food',
     title: 'Food & wellness',
-    gradientColors: [Color(0xFFB91C1C), Color(0xFFEF4444)],
+    gradientColors: [Color(0xFFDC2626), Color(0xFFEF4444)],
     illustrationAsset: 'assets/images/categories/cat_food.png',
   ),
   ChallengeCategoryDef(
     id: 'social',
     title: 'Social & money',
-    // Синяя гамма: рядом с фирменным [AppColors.primary], но чуть глубже/контрастнее.
-    gradientColors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
+    gradientColors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
     illustrationAsset: 'assets/images/categories/cat_social.png',
   ),
   ChallengeCategoryDef(
     id: 'creative',
     title: 'Creative & fun',
-    gradientColors: [Color(0xFFBE185D), Color(0xFFEC4899)],
+    gradientColors: [Color(0xFFDB2777), Color(0xFFF472B6)],
     illustrationAsset: 'assets/images/categories/cat_creative.png',
   ),
 ];
+
+/// Иллюстрация плитки «Архив» в сетке категорий.
+const String kArchiveCategoryIllustrationAsset =
+    'assets/images/categories/cat_archive.png';
 
 ChallengeCategoryDef? categoryDefById(String id) {
   for (final c in kChallengeCategories) {

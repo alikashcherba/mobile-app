@@ -248,5 +248,8 @@
   "demoNotifChallengedMsg": "«Who sleeps less before exams» — ставка 30 ауры",
   "demoNotifFailed": "Ты проиграл «Wake up at 6am» — списано 15 ауры",
   "demoNotifMessageNick": "GhostHunter",
-  "demoNotifMessageMsg": "Привет, готов к следующему челленджу?"
+  "demoNotifMessageMsg": "Привет, готов к следующему челленджу?",
+  "usageLimitChatExceeded": "Дневной лимит ИИ-чата исчерпан ({used}/{limit}). Оформи GhostPro для безлимитных сообщений.",
+  "usageLimitChallengeExceeded": "Дневной лимит челленджей исчерпан ({used}/{limit}). Оформи GhostPro для безлимитных челленджей.",
+  "usageLimitAiApprovalExceeded": "Дневной лимит проверок BrAIn исчерпан ({used}/{limit}). Оформи GhostPro или выбери проверку друзьями."
 }

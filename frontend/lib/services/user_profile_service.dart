@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:brian_app/data/users_data.dart';
+import 'package:brian_app/services/usage_limit_service.dart';
 import 'package:brian_app/utils/aura_currency.dart';
 
 /// Профиль пользователя в `users/{uid}`: аура, приветственный бонус.
@@ -55,6 +56,7 @@ class UserProfileService {
           'auraBalance': welcomeAuraBonus,
           'welcomeBonusGranted': true,
           'welcomeBonusAmount': welcomeAuraBonus,
+          'planTier': 'free',
         });
       } else {
         final data = snap.data() ?? <String, dynamic>{};
@@ -69,6 +71,7 @@ class UserProfileService {
       }
 
       await _refreshLocalProfile(user.uid);
+      await UsageLimitService.instance.refreshFromFirestore();
     } on FirebaseException catch (e) {
       if (kDebugMode) {
         debugPrint('UserProfileService Firestore: ${e.code} ${e.message}');
@@ -108,9 +111,11 @@ class UserProfileService {
       final data = snap.data();
       if (data == null) return;
       final aura = (data['auraBalance'] as num?)?.toInt() ?? 0;
+      final planTier = (data['planTier'] as String?)?.trim() ?? 'free';
       UsersData.patchCurrentUserFields(<String, dynamic>{
         'auraBalance': aura,
         'welcomeBonusGranted': data['welcomeBonusGranted'] == true,
+        'planTier': planTier,
       });
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_auraKey(uid), aura);

@@ -986,8 +986,8 @@ class _BouncyInkWellState extends State<BouncyInkWell>
   }
 
   ShapeBorder? _inkWellShape() {
-    if (widget.shape is CircleBorder) {
-      return const CircleBorder();
+    if (widget.shape != null) {
+      return widget.shape;
     }
     if (widget.borderRadius != null) {
       return RoundedRectangleBorder(borderRadius: widget.borderRadius!);

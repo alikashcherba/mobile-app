@@ -13,6 +13,7 @@ import 'package:brian_app/utils/challenge_archive_status.dart';
 import 'package:brian_app/utils/challenge_emoji.dart';
 import 'package:brian_app/utils/challenge_gradient.dart';
 import 'package:brian_app/utils/responsive.dart';
+import 'package:brian_app/widgets/challenge_heart_ripple.dart';
 import 'package:brian_app/widgets/animations.dart';
 import 'package:brian_app/widgets/emoji_glyph.dart';
 
@@ -1129,78 +1130,6 @@ class _ChallengeArcTextPainter extends CustomPainter {
 
 // ─────────────────────────── Heart Ripple ───────────────────────────
 
-/// Красивая многослойная волна от правого верхнего угла карточки (белая).
-///
-/// Три слоя:
-///  1. Soft bloom — радиальный градиент, быстро нарастает и угасает
-///  2. Leading ring — яркое чёткое кольцо на фронте волны
-///  3. Trail ring — второе кольцо с отставанием 18 % (эхо)
-class _HeartRipplePainter extends CustomPainter {
-  final double progress; // 0..1 (из CurvedAnimation с easeOut)
-  final Offset origin; // normalised (0..1, 0..1)
-
-  static const Color _rippleColor = Color(0xFFFFFFFF);
-
-  _HeartRipplePainter({required this.progress, required this.origin});
-
-  static double _maxRadius(Size size, Offset center) {
-    final corners = [
-      Offset(0, 0),
-      Offset(size.width, 0),
-      Offset(0, size.height),
-      Offset(size.width, size.height),
-    ];
-    return corners.map((c) => (c - center).distance).reduce(math.max);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-
-    final center = Offset(origin.dx * size.width, origin.dy * size.height);
-    final maxR = _maxRadius(size, center);
-
-    // Одна плавная волна (волновой фронт + заполнение)
-    // Она растет от начала до конца
-    final currentRadius = maxR * progress;
-
-    // Прозрачность: плавно нарастает до 0.4 прогресса, потом плавно затухает
-    final opacityFactor =
-        (progress < 0.3 ? (progress / 0.3) : (1.0 - (progress - 0.3) / 0.7))
-            .clamp(0.0, 1.0);
-
-    final baseOpacity = 0.18 * opacityFactor;
-
-    // Рисуем мягкое "ядро" волны
-    final paint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          _rippleColor.withValues(alpha: baseOpacity),
-          _rippleColor.withValues(alpha: baseOpacity * 0.4),
-          _rippleColor.withValues(alpha: 0),
-        ],
-        stops: const [0.0, 0.7, 1.0],
-      ).createShader(Rect.fromCircle(
-          center: center, radius: currentRadius.clamp(0.1, double.infinity)))
-      ..style = PaintingStyle.fill;
-
-    canvas.drawCircle(center, currentRadius, paint);
-
-    // И тонкий мягкий ободок волны для выразительности
-    final ringPaint = Paint()
-      ..color = _rippleColor.withValues(alpha: baseOpacity * 0.8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0);
-
-    canvas.drawCircle(center, currentRadius, ringPaint);
-  }
-
-  @override
-  bool shouldRepaint(_HeartRipplePainter old) =>
-      old.progress != progress || old.origin != origin;
-}
-
 /// Обёртка карточки с волновой анимацией при нажатии сердца.
 /// [builder] получает функцию `triggerRipple(Offset normalizedOrigin)`,
 /// которую нужно вызвать с нормализованными координатами (0..1) точки старта.
@@ -1269,7 +1198,7 @@ class _HeartRippleCardWrapperState extends State<_HeartRippleCardWrapper>
                 child: AnimatedBuilder(
                   animation: _rippleAnim,
                   builder: (context, _) => CustomPaint(
-                    painter: _HeartRipplePainter(
+                    painter: ChallengeHeartRipplePainter(
                       progress: _rippleAnim.value,
                       origin: _rippleOrigin,
                     ),
@@ -1318,27 +1247,12 @@ class _ChallengeFavoriteButtonWidget extends StatelessWidget {
     return ScaleOnTap(
       onTap: () {
         if (!isFavorite && onRippleTrigger != null) {
-          // Вычисляем нормализованную позицию центра кнопки внутри карточки
-          try {
-            final btnBox = context.findRenderObject() as RenderBox?;
-            final cardBox =
-                cardKey.currentContext?.findRenderObject() as RenderBox?;
-            if (btnBox != null && cardBox != null) {
-              final btnCenter = btnBox.size.center(Offset.zero);
-              final globalCenter = btnBox.localToGlobal(btnCenter);
-              final cardTopLeft = cardBox.localToGlobal(Offset.zero);
-              final local = globalCenter - cardTopLeft;
-              final norm = Offset(
-                (local.dx / cardBox.size.width).clamp(0.0, 1.0),
-                (local.dy / cardBox.size.height).clamp(0.0, 1.0),
-              );
-              onRippleTrigger!(norm);
-            } else {
-              onRippleTrigger!(const Offset(0.88, 0.15));
-            }
-          } catch (_) {
-            onRippleTrigger!(const Offset(0.88, 0.15));
-          }
+          onRippleTrigger!(
+            challengeHeartRippleOrigin(
+              buttonContext: context,
+              areaKey: cardKey,
+            ),
+          );
         }
         onToggle(!isFavorite);
       },
